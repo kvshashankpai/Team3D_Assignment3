@@ -21,15 +21,23 @@
   "models": {
     "iteration1_raw_state": {
       "accuracy": 0.6772727272727272,
-      "brier_score": 0.2090819297819453,
+      "brier_score": 0.20908192978194534,
       "coefficients_standardized": {
-        "intercept": 0.17683425954626697,
-        "runs_after_six": 0.20031413094748196,
-        "wickets_lost_after_six": -0.6867604914584682
+        "intercept": 0.176834259546267,
+        "runs_after_six": 0.20031413094748193,
+        "wickets_lost_after_six": -0.6867604914584683
       },
       "f1": 0.7360594795539034,
       "false_negative": 22,
       "false_positive": 49,
+      "feature_mean": {
+        "runs_after_six": 46.91170431211499,
+        "wickets_lost_after_six": 1.4702258726899384
+      },
+      "feature_scale": {
+        "runs_after_six": 12.438613397621316,
+        "wickets_lost_after_six": 1.1430697126040468
+      },
       "iterations": 602,
       "precision": 0.668918918918919,
       "recall": 0.8181818181818182,
@@ -43,12 +51,22 @@
       "coefficients_standardized": {
         "intercept": 0.2232219561404535,
         "required_run_rate": -1.1479702897874704,
-        "runs_after_six": 0.1876987166860697,
+        "runs_after_six": 0.18769871668606972,
         "wickets_lost_after_six": -0.5230384352443456
       },
       "f1": 0.7741935483870968,
       "false_negative": 37,
       "false_positive": 12,
+      "feature_mean": {
+        "required_run_rate": 8.451672044587855,
+        "runs_after_six": 46.91170431211499,
+        "wickets_lost_after_six": 1.4702258726899384
+      },
+      "feature_scale": {
+        "required_run_rate": 2.137819352286866,
+        "runs_after_six": 12.438613397621316,
+        "wickets_lost_after_six": 1.1430697126040468
+      },
       "iterations": 823,
       "precision": 0.875,
       "recall": 0.6942148760330579,

@@ -9,7 +9,8 @@ import pandas as pd
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_DATA_DIR = PROJECT_ROOT.parent / "Assignment1" / "new_data"
+# The A1 dataset (five CSVs) lives in the sibling "Dataset" folder.
+DEFAULT_DATA_DIR = PROJECT_ROOT.parent / "Dataset"
 TABLES = ("matches", "deliveries", "match_players", "players", "officials")
 
 

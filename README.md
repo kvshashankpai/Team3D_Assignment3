@@ -4,13 +4,13 @@
 
 This project studies whether an IPL team's score and wickets after six overs help explain whether it wins a chase, and whether the target-relative required run rate adds useful context. It is also an executable example of how a visual analytics project proceeds: prepare data, visualize and model it, form an inference, use that inference to revise the data representation, then repeat the analysis.
 
-![Cyclic and unrolled workflow](images/workflow_diagram.png)
+![Cyclic and unrolled workflow](images/fig01_workflow_diagram.png)
 
 ## The workflow, end to end
 
 The workflow has two useful views:
 
-1. **Cyclic view:** Data, visualization, modeling, and knowledge formation (inferences) inform one another. Bidirectional flows show interaction between stages; self loops show that a stage can be refined using its own results.
+1. **Cyclic view:** Data, visualization, modeling, and knowledge formation (inferences) inform one another. Bidirectional flows show interaction between stages. Self-loops are minimal: only user interaction (Visualization) and parameter refinement (Model).
 2. **Unrolled view:** The loop is expanded into the concrete order used in this project, including the inference that triggers the data update.
 
 The project proceeds as follows:
@@ -25,15 +25,15 @@ IPL match + delivery data
   → record the final inference, limitations, and reproducible outputs
 ```
 
-The knowledge nodes are **inferences** grounded in the analysis. The first inference is that two chases with the same six-over score can have different difficulty because their targets differ. The feedback transformation adds `runs_remaining` and `required_run_rate` to each match state. It preserves the match rows and outcomes, so the next iteration can evaluate what the added context changes.
+The knowledge nodes are **inferences** grounded in the analysis. The first inference is that two chases with the same six-over score can have different difficulty because their targets differ. Iteration 1 (`data/processed/iteration1_chase_states.csv`) holds only raw checkpoint fields. The feedback transformation (`src/transformation.py`) adds `legal_balls_remaining`, `runs_remaining` and `required_run_rate`, producing `data/transformed/iteration2_chase_pressure.csv`. It preserves the match rows and outcomes, so the next iteration can evaluate what the added context changes.
 
 The second iteration asks whether target pressure clarifies the observed outcome pattern and adds information to held-out prediction. This is an observational and predictive study; it does not claim that pressure causes a team to win or lose.
 
 ## Data source
 
-This assignment uses the five CSV files in Assignment 1's `new_data/` folder: `matches.csv` (1,243 rows), `deliveries.csv` (295,732 rows), `match_players.csv` (27,909 rows), `players.csv` (811 rows), and `officials.csv` (6,187 rows). The analysis builds match states from the match and delivery tables; the other three files remain part of the checked source package. It does not merge Assignment 1's alternate `data/` snapshot, Assignment 2 data, or an external dataset. Raw CSVs stay outside this repository and are read only.
+This assignment uses the five A1 CSV files in the sibling `Dataset/` folder (`../Dataset/`): `matches.csv` (1,243 rows), `deliveries.csv` (295,732 rows), `match_players.csv` (27,909 rows), `players.csv` (811 rows), and `officials.csv` (6,187 rows). The analysis builds match states from the match and delivery tables; the other three files remain part of the checked source package. No external data are merged. Raw CSVs stay outside this repository and are read only.
 
-By default, the pipeline reads `../Assignment1/new_data/`, relative to this project folder. Set `IPL_DATA_DIR` only when the five files are in a different directory.
+By default, the pipeline reads `../Dataset/`, relative to this project folder. Set `IPL_DATA_DIR` only when the five files are in a different directory. The A1 report appendix is copied from `../Assignment1/Assignment1/Report.pdf`.
 
 ## Run the project
 
@@ -43,13 +43,13 @@ By default, the pipeline reads `../Assignment1/new_data/`, relative to this proj
 - Packages listed in [`requirements.txt`](requirements.txt)
 - The five CSV tables listed in [Data source](#data-source)
 
-The raw Assignment 1 tables are not included in this repository. The default source path is `../Assignment1/new_data/`; set `IPL_DATA_DIR` to another directory only if needed.
+The raw Assignment 1 tables are not included in this repository. The default source path is `../Dataset/`; set `IPL_DATA_DIR` to another directory only if needed.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 python -m pip install -r requirements.txt
-export IPL_DATA_DIR="/path/to/new_data"  # Windows PowerShell: $env:IPL_DATA_DIR="C:\path\to\new_data"
+# optional: export IPL_DATA_DIR=/path/to/csvs
 python run_all.py
 ```
 
@@ -69,7 +69,7 @@ The report records an even, one-third-per-person split of report-writing work fo
 | Iteration 2 | Visualize pressure, cluster target-aware states, compare models on the same later-date holdout | `src/analysis.py`, `src/modeling.py`, `src/visualization.py` |
 | Report and artifacts | Orchestrate the full run, render the workflow, and generate tables and report | `run_all.py`, `src/workflow_render.py`, `src/reporting.py` |
 
-The Mermaid source for the diagram is [`report/workflow.mmd`](report/workflow.mmd). The implementation-generated PNG is [`images/workflow_diagram.png`](images/workflow_diagram.png).
+The Mermaid source for the diagram is [`report/workflow.mmd`](report/workflow.mmd). The implementation-generated PNG is [`images/fig01_workflow_diagram.png`](images/fig01_workflow_diagram.png).
 
 ## Repository guide
 
@@ -92,7 +92,7 @@ The Mermaid source for the diagram is [`report/workflow.mmd`](report/workflow.mm
 ## For teammates
 
 1. Get the A1 CSV files from the team's agreed source and keep them outside this repository.
-2. Follow the setup commands above and set `IPL_DATA_DIR` on your machine.
+2. Follow the setup commands above (the data are read from `../Dataset/`).
 3. Run `python run_all.py` from the project root to regenerate outputs.
 4. Read `outputs/results/validation.md` and `outputs/results/data_quality.md` alongside the figures; use `demo/slide_outline.md` and `demo/narration_script.md` to understand the presentation story.
 5. Before submission, confirm the team roster and contribution statement in the report, and review any generated changes before committing them.

@@ -62,18 +62,36 @@ def build_chase_states(
         & frame.batting_team.notna()
         & frame.batting_team_count.eq(1)
     )
+    # Sequential filter flow (used for the eligibility Sankey diagram).
+    flow_steps = [
+        ("Tie, no result or no winner", ~(frame.result.eq("normal") & frame.winner.notna())),
+        ("D/L-adjusted target", frame.method.notna()),
+        ("Scheduled < 7 overs", frame.overs.lt(7)),
+        ("No first-innings record", frame.first_innings_runs.isna()),
+        ("Chase ended before 36 legal balls", ~frame.legal_balls_after_six.ge(36)),
+        ("Ambiguous powerplay batting side", ~(frame.batting_team.notna() & frame.batting_team_count.eq(1))),
+    ]
+    remaining = pd.Series(True, index=frame.index)
+    filter_flow = []
+    for label, condition in flow_steps:
+        removed = int((remaining & condition.fillna(True)).sum())
+        remaining &= ~condition.fillna(True)
+        filter_flow.append({"step": label, "removed": removed, "remaining": int(remaining.sum())})
+    if not remaining.equals(eligible.fillna(False)):
+        raise ValueError("Sequential filter flow does not reproduce the eligibility mask")
+
     selected = frame.loc[eligible].copy()
     selected["target_runs"] = selected.first_innings_runs.astype(int) + 1
     selected["chase_success"] = selected.winner.eq(selected.batting_team).astype(int)
     selected["season"] = selected.season.astype(str)
     selected["match_date"] = pd.to_datetime(selected.date, errors="coerce")
     selected["scheduled_legal_balls"] = selected.overs.astype(int) * 6
-    selected["legal_balls_remaining"] = selected.scheduled_legal_balls - selected.legal_balls_after_six.astype(int)
-    selected = selected.loc[selected.legal_balls_remaining.gt(0)].copy()
-    selected["runs_remaining"] = selected.target_runs - selected.runs_after_six.astype(int)
-    selected["required_run_rate"] = (
-        selected.runs_remaining * 6.0 / selected.legal_balls_remaining
-    )
+    # Eligibility only: the chase must still have balls left after the checkpoint.
+    # Target-relative features (balls/runs remaining, required rate) are NOT stored here;
+    # they are added in iteration 2 by src/transformation.py after the first inference.
+    selected = selected.loc[
+        selected.scheduled_legal_balls.gt(selected.legal_balls_after_six.astype(int))
+    ].copy()
 
     # Match winner must correspond to one of the two sides in the delivery records.
     teams_by_match = regular.groupby("match_id").agg(
@@ -84,14 +102,19 @@ def build_chase_states(
     if not selected.winner_is_delivery_team.all():
         bad = selected.loc[~selected.winner_is_delivery_team, "match_id"].astype(str).tolist()
         raise ValueError(f"Winner/team integrity failed for match IDs: {bad[:10]}")
-    if selected.runs_remaining.le(0).any():
-        bad = selected.loc[selected.runs_remaining.le(0), "match_id"].astype(str).tolist()
-        raise ValueError(f"Nonpositive runs remaining at completed six-over checkpoint: {bad[:10]}")
+    filter_flow.append({"step": "No legal balls left after six overs",
+                        "removed": int(remaining.sum()) - len(selected), "remaining": len(selected)})
+    counts["filter_flow"] = filter_flow
+    target_reached = selected.runs_after_six.astype(int).ge(selected.target_runs)
+    if target_reached.any():
+        bad = selected.loc[target_reached, "match_id"].astype(str).tolist()
+        raise ValueError(f"Target already reached at completed six-over checkpoint: {bad[:10]}")
 
+    # Iteration-1 representation: raw checkpoint information only.
     keep = [
         "match_id", "match_date", "season", "batting_team", "winner", "overs",
-        "target_runs", "runs_after_six", "wickets_lost_after_six", "legal_balls_after_six",
-        "legal_balls_remaining", "runs_remaining", "required_run_rate", "chase_success",
+        "scheduled_legal_balls", "target_runs", "runs_after_six", "wickets_lost_after_six",
+        "legal_balls_after_six", "chase_success",
     ]
     selected = selected[keep].sort_values(["match_date", "match_id"]).reset_index(drop=True)
     counts["eligible_states"] = int(len(selected))
@@ -99,5 +122,7 @@ def build_chase_states(
     counts["unsuccessful_chases"] = int((selected.chase_success == 0).sum())
     counts["state_date_min"] = str(selected.match_date.min().date())
     counts["state_date_max"] = str(selected.match_date.max().date())
-    counts["rows_with_target_reached_by_six_overs"] = int(selected.runs_remaining.le(0).sum())
+    counts["rows_with_target_reached_by_six_overs"] = int(
+        selected.runs_after_six.ge(selected.target_runs).sum()
+    )
     return selected, counts

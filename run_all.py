@@ -16,12 +16,12 @@ Path(os.environ["MPLCONFIGDIR"]).mkdir(parents=True, exist_ok=True)
 Path(os.environ["XDG_CACHE_HOME"]).mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(ROOT))
 
-from src.analysis import summarize
+from src.analysis import cluster_outcomes, era_pressure_table, raw_target_inference, summarize
 from src.data_loading import load_sources, quality_rows, source_data_dir
 from src.modeling import cluster_states, compare_models
 from src.preprocessing import build_chase_states
-from src.transformation import add_pressure_features
-from src.visualization import make_figures
+from src.transformation import PRESSURE_FEATURES, add_pressure_features
+from src.visualization import make_extra_figures, make_figures
 from src.workflow_render import render_workflow
 
 
@@ -104,7 +104,7 @@ def _write_data_quality(tables: dict[str, pd.DataFrame], states: pd.DataFrame, a
 
 
 def _write_validation(
-    tables: dict[str, pd.DataFrame], states: pd.DataFrame, audit: dict[str, object],
+    tables: dict[str, pd.DataFrame], raw_states: pd.DataFrame, states: pd.DataFrame, audit: dict[str, object],
     model_results: dict[str, object], quality1: dict[str, object], quality2: dict[str, object],
     output: Path,
 ) -> None:
@@ -115,11 +115,22 @@ def _write_validation(
     temporal_ok = dates["train_date_max"] < dates["test_date_min"]
     all_dates_ok = states.match_date.notna().all()
     winner_ok = states.chase_success.isin([0, 1]).all()
+    raw_cols, new_cols = set(raw_states.columns), set(states.columns)
+    absent_in_iter1 = not (set(PRESSURE_FEATURES) & raw_cols)
+    present_in_iter2 = set(PRESSURE_FEATURES) <= new_cols
+    same_rows = (
+        len(raw_states) == len(states)
+        and raw_states.match_id.tolist() == states.match_id.tolist()
+        and raw_states.chase_success.tolist() == states.chase_success.tolist()
+    )
     checks = [
         ("A1 match/delivery key coverage", ids_ok, "Two-way set equality of match IDs."),
         ("Preprocessing eligibility", len(states) == audit["eligible_states"], "Eligible row count matches the preprocessing audit."),
         ("Checkpoint completion", states.legal_balls_after_six.ge(36).all(), "All rows contain at least 36 legal balls in overs 0–5."),
         ("Outcome construction", winner_ok, "Every retained row has a binary winner-based label."),
+        ("Iteration-1 dataset is raw (pre-feedback)", absent_in_iter1, "`iteration1_chase_states.csv` contains none of: legal_balls_remaining, runs_remaining, required_run_rate."),
+        ("Iteration-2 dataset is transformed (post-feedback)", present_in_iter2, "`iteration2_chase_pressure.csv` contains all three derived target-relative fields."),
+        ("Transformation preserves match rows", same_rows, f"Both datasets hold the same {len(states):,} matches, in the same order, with identical outcome labels."),
         ("Positive runs remaining", target_ok, "No retained six-over checkpoint has already reached the target."),
         ("Pressure feature arithmetic", features_ok, "Required run rate is finite and nonnegative."),
         ("Chronological split", temporal_ok, "Training dates precede all test dates."),
@@ -159,30 +170,44 @@ def main() -> None:
     (ROOT / "data" / "processed").mkdir(parents=True, exist_ok=True)
     (ROOT / "data" / "transformed").mkdir(parents=True, exist_ok=True)
     images = ROOT / "images"
+    images.mkdir(parents=True, exist_ok=True)
+    # Remove previously generated figures so the images folder matches the report exactly.
+    for old in images.glob("*.png"):
+        old.unlink()
     tables = load_sources()
 
+    # ---- Iteration 1: raw representation -------------------------------------------
     states, audit = build_chase_states(tables["matches"], tables["deliveries"])
     states.to_csv(ROOT / "data" / "processed" / "iteration1_chase_states.csv", index=False)
+    inference_table, inference_stats = raw_target_inference(states)
+    inference_table.to_csv(out_results / "iteration1_inference_score_vs_target.csv", index=False)
+    features1 = ["runs_after_six", "wickets_lost_after_six"]
+    cluster1, centers1, cluster_quality1 = cluster_states(states, features1, "cluster_iteration1")
+
+    # ---- Feedback loop: inference -> data transformation ------------------------------
     transformed = add_pressure_features(states)
     transformed.to_csv(ROOT / "data" / "transformed" / "iteration2_chase_pressure.csv", index=False)
 
-    summary, initial_table, pressure_table = summarize(transformed)
+    # ---- Iteration 2: transformed representation ---------------------------------------
+    summary, initial_table, pressure_table = summarize(states, transformed)
+    summary["iteration1_inference"] = inference_stats
     initial_table.to_csv(out_results / "iteration1_state_outcomes.csv", index=False)
     pressure_table.to_csv(out_results / "iteration2_pressure_outcomes.csv", index=False)
-
-    features1 = ["runs_after_six", "wickets_lost_after_six"]
     features2 = features1 + ["required_run_rate"]
-    cluster1, centers1, cluster_quality1 = cluster_states(
-        transformed, features1, "cluster_iteration1"
-    )
-    cluster2, centers2, cluster_quality2 = cluster_states(
-        transformed, features2, "cluster_iteration2"
-    )
-    cluster1.to_csv(out_results / "iteration1_clusters.csv", index=False)
+    cluster2, centers2, cluster_quality2 = cluster_states(transformed, features2, "cluster_iteration2")
+    era_table = era_pressure_table(transformed)
+    era_table.to_csv(out_results / "iteration2_era_pressure.csv", index=False)
+    for name, frame in [("iteration1_clusters", cluster1), ("iteration2_clusters", cluster2)]:
+        frame.to_csv(out_results / f"{name}.csv", index=False)
     centers1.to_csv(out_results / "iteration1_cluster_centers.csv", index=False)
-    cluster2.to_csv(out_results / "iteration2_clusters.csv", index=False)
     centers2.to_csv(out_results / "iteration2_cluster_centers.csv", index=False)
+    co1 = cluster_outcomes(cluster1, "cluster_iteration1")
+    co2 = cluster_outcomes(cluster2, "cluster_iteration2")
+    cluster_quality1["success_rate_by_cluster"] = co1.set_index("cluster").success_rate.to_dict()
+    cluster_quality2["success_rate_by_cluster"] = co2.set_index("cluster").success_rate.to_dict()
 
+    # Model comparison runs on the transformed table (same rows) so both feature sets
+    # share one chronological holdout; the iteration-1 model uses raw features only.
     model_results, predictions = compare_models(transformed)
     (ROOT / "outputs" / "models").mkdir(parents=True, exist_ok=True)
     predictions.to_csv(ROOT / "outputs" / "models" / "holdout_predictions.csv", index=False)
@@ -191,10 +216,22 @@ def main() -> None:
     )
 
     figure_paths = make_figures(
-        transformed, initial_table, pressure_table, cluster1, centers1,
-        cluster2, centers2, model_results, images,
+        states, transformed, audit, initial_table, inference_table, cluster1, centers1,
+        cluster2, centers2, model_results, predictions, era_table, images,
     )
-    figure_paths.append(render_workflow(images / "workflow_diagram.png"))
+    extra_paths, extra_stats = make_extra_figures(transformed, model_results, tables["deliveries"], images)
+    figure_paths += extra_paths
+    from src.over_by_over import make_over_figures
+    over_paths, over_stats = make_over_figures(tables["deliveries"], transformed, model_results, images)
+    figure_paths += over_paths
+    extra_stats.update(over_stats)
+    from src.unusual_views import make_unusual_figures
+    unusual_paths, unusual_stats = make_unusual_figures(tables["deliveries"], transformed, images)
+    figure_paths += unusual_paths
+    extra_stats.update(unusual_stats)
+    # the workflow diagram uses thumbnails of the other figures, so it is drawn last
+    figure_paths = [render_workflow(images / "fig01_workflow_diagram.png")] + figure_paths
+    (out_results / "extra_figure_stats.json").write_text(json.dumps(extra_stats, indent=2), encoding="utf-8")
     _write_data_quality(tables, transformed, audit, out_results)
 
     results = {
@@ -206,16 +243,18 @@ def main() -> None:
         "iteration1_clustering": cluster_quality1,
         "iteration2_clustering": cluster_quality2,
         "models": model_results,
-        "figures": [str(p.relative_to(ROOT)) for p in figure_paths],
+        "era_pressure": era_table.to_dict(orient="records"),
+        "figures": [str(p.relative_to(ROOT)).replace("\\", "/") for p in figure_paths],
     }
     (out_results / "results.json").write_text(
-        json.dumps(results, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        json.dumps(results, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8"
     )
     (ROOT / "outputs" / "results" / "results_summary.md").write_text(
-        "# Generated Results Summary\n\n```json\n" + json.dumps(results, indent=2, sort_keys=True) + "\n```\n",
+        "# Generated Results Summary\n\n```json\n"
+        + json.dumps(results, indent=2, sort_keys=True, default=str) + "\n```\n",
         encoding="utf-8",
     )
-    _write_validation(tables, transformed, audit, model_results, cluster_quality1, cluster_quality2, out_results)
+    _write_validation(tables, states, transformed, audit, model_results, cluster_quality1, cluster_quality2, out_results)
 
     from src.reporting import generate_report
     generate_report(ROOT, results)

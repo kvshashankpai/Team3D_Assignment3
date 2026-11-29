@@ -1,6 +1,6 @@
 # Data Quality and Preprocessing Audit
 
-Source directory: `/Users/shashank/IIITB/sem5/DV/Assignment1/new_data`. Raw data are read only; no raw source file is edited.
+Source directory: `C:\Users\Adithya_kommuri\a3_dv\DV_3_clone\Dataset`. Raw data are read only; no raw source file is edited.
 
 ## Input structure
 
@@ -27,7 +27,7 @@ Distribution and outlier diagnostics (Tukey fences are descriptive flags, not ex
 | wickets_lost_after_six (wickets/match) | 0.00 | 0.00 | 1.00 | 5.00 | 6.00 | 63 |
 | required_run_rate (runs/over) | 0.79 | 2.63 | 8.64 | 14.15 | 15.86 | 27 |
 Units are runs per delivery, runs per match, wickets per match, and runs per over. Every match has 20 scheduled overs in this source. Spatial validity is not applicable to the selected IPL question; venues are categorical and are not used as coordinates.
-Eligibility and row counts: `{"d_l_method_matches": 23, "eligible_states": 1194, "matches_input": 1243, "matches_with_first_innings": 1243, "matches_with_second_innings_six_over_data": 1237, "matches_with_short_scheduled_overs": 0, "normal_result_with_winner": 1218, "rows_with_target_reached_by_six_overs": 0, "second_innings_multi_batting_team_in_powerplay": 0, "second_innings_with_at_least_36_legal_balls_in_powerplay": 1228, "state_date_max": "2026-05-31", "state_date_min": "2008-04-18", "successful_chases": 649, "unsuccessful_chases": 545}`.
+Eligibility and row counts: `{"d_l_method_matches": 23, "eligible_states": 1194, "filter_flow": [{"remaining": 1218, "removed": 25, "step": "Tie, no result or no winner"}, {"remaining": 1195, "removed": 23, "step": "D/L-adjusted target"}, {"remaining": 1195, "removed": 0, "step": "Scheduled < 7 overs"}, {"remaining": 1195, "removed": 0, "step": "No first-innings record"}, {"remaining": 1194, "removed": 1, "step": "Chase ended before 36 legal balls"}, {"remaining": 1194, "removed": 0, "step": "Ambiguous powerplay batting side"}, {"remaining": 1194, "removed": 0, "step": "No legal balls left after six overs"}], "matches_input": 1243, "matches_with_first_innings": 1243, "matches_with_second_innings_six_over_data": 1237, "matches_with_short_scheduled_overs": 0, "normal_result_with_winner": 1218, "rows_with_target_reached_by_six_overs": 0, "second_innings_multi_batting_team_in_powerplay": 0, "second_innings_with_at_least_36_legal_balls_in_powerplay": 1228, "state_date_max": "2026-05-31", "state_date_min": "2008-04-18", "successful_chases": 649, "unsuccessful_chases": 545}`.
 The delivery table contains exact repeated event rows and repeated `(match_id, innings, over, ball)` keys. Some examples are repeated wide events with matching batter, bowler, and run fields; a repeated index can also represent multiple delivery events within an over. Because event identity cannot be resolved from the provided columns alone, rows are retained and flagged rather than blindly deduplicated. This may preserve a source-data duplication if one exists; it is a limitation.
 No observations were removed for being outliers. The state dataset is filtered only by match eligibility and a fully observed six-over checkpoint, as defined in `PLAN.md`.
 

@@ -27,7 +27,7 @@ Iteration two visualizes the pressure gradient, reclusters the target-aware stat
 8. **How does the workflow follow Keim's visual analytics diamond?** It cycles through data preparation, visualization, analysis, and interpretation; the diagram unrolls the second pass so the feedback transformation is explicit.
 9. **What is the triggering inference?** The lowest and highest required-rate quartiles have 86.8% and 16.1% chase success, a 70.7 percentage-point difference; the season-block 95% interval is 65.0–76.3 points.
 10. **Why is that a feedback loop rather than another chart?** An inference from iteration one changes the data representation and model inputs, then iteration two re-visualizes and re-evaluates that transformed state.
-11. **What exactly changes in the transformation?** It adds `runs_remaining = target_runs - runs_after_six` and `required_run_rate = 6 * runs_remaining / legal_balls_remaining`. The same 1,194 matches and original state fields remain.
+11. **What exactly changes in the transformation?** Iteration 1's CSV has none of these fields. The transformation adds `legal_balls_remaining = scheduled_legal_balls - legal_balls_after_six`, `runs_remaining = target_runs - runs_after_six` and `required_run_rate = 6 * runs_remaining / legal_balls_remaining`. The same 1,194 matches and original state fields remain; `validation.md` checks this.
 12. **Why use required run rate?** It expresses target-relative work remaining per over and is available at the checkpoint without future deliveries.
 13. **What if the transformation were removed?** Iteration two would lose target context; the pressure gradient could not be represented as a checkpoint feature, and the model would remain the raw-state model.
 14. **What alternative transformation could you try?** Target-relative run rate compared with current rate, or an over-by-over trajectory. Each would need a new timing/leakage check and a reasoned comparison.
@@ -78,7 +78,7 @@ Iteration two visualizes the pressure gradient, reclusters the target-aware stat
 ## Per-module walkthrough
 
 - `run_all.py`: the orchestrator. Reads tables, creates iteration-one states, transforms them, runs analyses/models, writes figures and audit outputs, then generates the report.
-- `src/data_loading.py`: resolves `IPL_DATA_DIR` or the sibling A1 folder, reads five tables, checks key integrity and table quality.
+- `src/data_loading.py`: resolves `IPL_DATA_DIR` or the sibling `../Dataset/` folder, reads five tables, checks key integrity and table quality.
 - `src/preprocessing.py`: separates regular innings, sums first-innings target, aggregates overs 0–5, verifies the completed checkpoint, and labels chase success.
 - `src/analysis.py`: computes quartile tables, Wilson intervals, heatmap input, and season-block bootstrap.
 - `src/modeling.py`: implements seeded K-means and L2 logistic regression, chronological holdout, baseline, and evaluation metrics.
@@ -99,3 +99,21 @@ Iteration two visualizes the pressure gradient, reclusters the target-aware stat
 ## Before the viva
 
 Rerun `python3 run_all.py`, read `PLAN.md`, `outputs/results/data_quality.md`, `outputs/results/results.json`, `outputs/results/validation.md`, and `report/main.tex`. Review the report's contribution placeholder and complete it truthfully with the group. The video recording remains a team deliverable; use `demo/slide_outline.md` and `demo/narration_script.md` to prepare it.
+
+## Additions in the final version
+
+- **Era check (Fig. 13).** The curve has the same shape in every era, but the required rate at which a chase is a coin flip moves from 8.2 (2008-2012) to 10.1 runs per over (2023-2026), about +22 %, similar to the rise in the median target (+20 %). Simple answer: "In a high-scoring era the same required rate is easier to reach. A next round of the loop could compare the required rate with the scoring level of that season."
+- **Fig. 14 (worm plot).** Every chase drawn over 20 overs. After six overs, won chases still need a median of 108 runs, lost chases 138.
+- **Fig. 15 (win-chance maps).** The iteration-2 model as a lookup chart: 50 for 1 after six overs is an 83 % chance against 140, 60 % against 170 and 33 % against 200.
+- **Fig. 16 (model weights).** Iteration 1 leans on wickets (-0.69) and a little on runs (+0.20); iteration 2 leans mostly on the required rate (-1.15).
+- **Fig. 6 fix.** The yellow "same score" band now marks the Q2 range (41-48 runs) used in the text.
+- **Report additions.** Task-ownership table, supplementary-data reason, checks against time and space, deliverables, AI disclosure, A1 report as the Appendix.
+- **Fig. 17 (decided by over).** Same idea after every over: a logistic model per over, same time split. Target-aware beats raw at every over: after over 1 0.82 vs 0.59, after over 6 0.89 vs 0.73, after over 18 0.98 vs 0.82. Simple answer: "knowing what is still needed helps all through the chase."
+- **Fig. 18 (journeys).** Six test matches chosen by a fixed rule (lowest chance among won chases, highest among lost). Example: PBKS chasing 262 in April 2024 had only a 5 % chance early on and still won.
+- **Fig. 19 (season x pressure).** In almost every season, higher required rate = fewer wins. About 20 % of chases needed 10+ an over after six overs in 2008-2012, about 46 % since 2023.
+
+## Newest additions (fig 20 and the new workflow diagram)
+
+- **Fig 1 (workflow, redesigned):** same content as before (Keim process, two self-loops, red "Feedback loop" edge, two unrolled iterations). Now each step card shows a small picture of the figure that step made. It is drawn last in `run_all.py` because it needs the other figures.
+- **Fig 20, flow field:** colour = share won from that state; arrows = average change in required rate next over. Yellow line = "point of no return": above it, chases usually get harder (about 8 an over early, about 10 late). It is close to the 50% tipping point from iteration 2. Vector field idea comes from A2.
+- `requirements.txt` now lists scikit-learn and scipy (used by the per-over models and smoothing).

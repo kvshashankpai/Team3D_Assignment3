@@ -232,6 +232,8 @@ def compare_models(states: pd.DataFrame) -> tuple[dict[str, object], pd.DataFram
         p = _sigmoid(intercept + x_test @ coefficients)
         metrics = _metrics(y_test, p)
         metrics["iterations"] = iterations
+        metrics["feature_mean"] = {f: float(v) for f, v in zip(features, mean)}
+        metrics["feature_scale"] = {f: float(v) for f, v in zip(features, scale)}
         metrics["coefficients_standardized"] = {
             "intercept": intercept,
             **{feature: float(value) for feature, value in zip(features, coefficients)},

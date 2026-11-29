@@ -8,6 +8,9 @@
 | Preprocessing eligibility | PASS | Eligible row count matches the preprocessing audit. |
 | Checkpoint completion | PASS | All rows contain at least 36 legal balls in overs 0–5. |
 | Outcome construction | PASS | Every retained row has a binary winner-based label. |
+| Iteration-1 dataset is raw (pre-feedback) | PASS | `iteration1_chase_states.csv` contains none of: legal_balls_remaining, runs_remaining, required_run_rate. |
+| Iteration-2 dataset is transformed (post-feedback) | PASS | `iteration2_chase_pressure.csv` contains all three derived target-relative fields. |
+| Transformation preserves match rows | PASS | Both datasets hold the same 1,194 matches, in the same order, with identical outcome labels. |
 | Positive runs remaining | PASS | No retained six-over checkpoint has already reached the target. |
 | Pressure feature arithmetic | PASS | Required run rate is finite and nonnegative. |
 | Chronological split | PASS | Training dates precede all test dates. |
