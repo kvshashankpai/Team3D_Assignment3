@@ -29,15 +29,21 @@ The knowledge nodes are **inferences** grounded in the analysis. The first infer
 
 The second iteration asks whether target pressure clarifies the observed outcome pattern and adds information to held-out prediction. This is an observational and predictive study; it does not claim that pressure causes a team to win or lose.
 
+## Data source
+
+This assignment uses the five CSV files in Assignment 1's `new_data/` folder: `matches.csv` (1,243 rows), `deliveries.csv` (295,732 rows), `match_players.csv` (27,909 rows), `players.csv` (811 rows), and `officials.csv` (6,187 rows). The analysis builds match states from the match and delivery tables; the other three files remain part of the checked source package. It does not merge Assignment 1's alternate `data/` snapshot, Assignment 2 data, or an external dataset. Raw CSVs stay outside this repository and are read only.
+
+By default, the pipeline reads `../Assignment1/new_data/`, relative to this project folder. Set `IPL_DATA_DIR` only when the five files are in a different directory.
+
 ## Run the project
 
 ### Requirements
 
 - Python 3.10 or newer
 - Packages listed in [`requirements.txt`](requirements.txt)
-- The five CSV tables from the companion Assignment 1 data: `matches.csv`, `deliveries.csv`, `match_players.csv`, `players.csv`, and `officials.csv`
+- The five CSV tables listed in [Data source](#data-source)
 
-The raw Assignment 1 tables are not included in this repository. By default, the pipeline looks for them at `../Assignment1/new_data/`, relative to this project folder. To use another location, set `IPL_DATA_DIR` to the directory containing all five CSVs.
+The raw Assignment 1 tables are not included in this repository. The default source path is `../Assignment1/new_data/`; set `IPL_DATA_DIR` to another directory only if needed.
 
 ```bash
 python3 -m venv .venv
@@ -47,7 +53,9 @@ export IPL_DATA_DIR="/path/to/new_data"  # Windows PowerShell: $env:IPL_DATA_DIR
 python run_all.py
 ```
 
-The pipeline writes processed/transformed tables, model metrics and predictions, validation and data-quality reports, figures, and a generated LaTeX report. Raw source files are read only. Use the existing `report/appendices/A1_Report.pdf` when generating the report; if it is absent, the generator expects to find the original A1 report beside the Assignment 1 data directory.
+The pipeline writes processed/transformed tables, model metrics and predictions, validation and data-quality reports, figures, and the LaTeX report source. The completed report is [`report/main.pdf`](report/main.pdf), with its editable source at [`report/main.tex`](report/main.tex). It includes the Assignment 1 report as an appendix. Raw source files are read only.
+
+The report records an even, one-third-per-person split of report-writing work for K V Shashank Pai, Adithya Kommuri, and Nishanth Karamsetty. This allocation applies to the report only; it does not describe the division of implementation work.
 
 ## How the analysis is organized
 
@@ -69,7 +77,7 @@ The Mermaid source for the diagram is [`report/workflow.mmd`](report/workflow.mm
 - `data/processed/` and `data/transformed/` — derived six-over match-state tables; no raw A1 tables.
 - `outputs/results/` and `outputs/models/` — generated audits, validation, summary tables, cluster assignments, metrics, and holdout predictions.
 - `images/` — figures used by the report and project presentation.
-- `report/` — LaTeX report source, references, workflow Mermaid source, and A1 report appendix.
+- `report/` — final PDF report, LaTeX source, references, workflow Mermaid source, and A1 report appendix.
 - `demo/` — presentation outline and narration script.
 - `PLAN.md`, `LOG.md`, and `viva_prep.md` — project plan, implementation notes, and viva preparation.
 
